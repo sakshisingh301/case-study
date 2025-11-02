@@ -1,0 +1,49 @@
+Is microservices architecture always a gold standard for a scalable system? 🤔
+
+Here’s a case study where Amazon Prime moved their Monitoring Service from a serverless architecture to a monolith, and ended up saving 90% in cost!
+
+Let me picture you the whole story.
+
+Amazon Prime has this Monitoring Service used by the Video Quality Analysis team. So when we as users request a video or any other content, under the hood this service gets triggered — it analyzes the quality of the video, and if the quality drops below a certain limit, a notification is sent to the internal team to fix it.
+
+Initially, they followed a serverless-first approach, which looked great on paper — and why not, it’s the trend now! But in reality, it became a bottleneck. Let me explain why by walking you through the architecture.
+
+🏗️ Old Architecture (Serverless)
+
+When we ask for a video, before it’s streamed to us, it goes through a quality check. Once the monitoring service is triggered:
+
+Media Conversion: AWS Step Functions got triggered which converted videos into frames and stored the frames in S3.
+
+Defect Detector: Once frames were ready, multiple Step Functions got triggered in parallel to perform various video quality checks.
+
+Result Aggregation: Another Step Function combined results from all the Defect Detectors.
+
+Amazon SNS (Simple Notification Service): If the video quality was fine, it was delivered to users. Otherwise, engineers were notified to fix it.
+
+This architecture looked great but it was very expensive.
+Step Functions work on state transitions, and AWS charges per transition.
+So if one stream has 200 transitions,
+200 × $0.000025 = $0.005 per stream.
+
+Now scale that to 1 million streams a day — that’s $5,000/day only for orchestration, and that’s before adding Lambda, S3, and SNS costs!
+
+⚙️ New Architecture (Monolith)
+
+Amazon kept the same functionality — monitor every audio/video stream in real time to detect issues like freeze, corruption, or sync problems —
+but they removed the heavy orchestration and S3 data transfers that Step Functions and Lambda caused.
+
+A live audio/video stream is sent directly to the Prime Video Monitoring Service running in a container on ECS, so no Step Function cost.
+
+Video conversion happens inside the same container, so no extra S3 cost for saving frames.
+
+Multiple defect detectors also run inside the same container.
+
+Result aggregation happens locally before storing the final output in S3.
+
+Real-time defect alerts are still handled through Amazon SNS.
+
+This simple change cut down their costs by almost 90%! 💰
+
+💡 Key learning:
+
+Premature optimization is the root of all evil.
